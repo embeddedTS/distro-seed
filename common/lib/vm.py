@@ -25,6 +25,8 @@ VM_SHUTDOWN_TIMEOUT_SEC = 5 * 60  # Typically ~5 seconds
 # Runtime control operations are quick protocol exchanges with the serial agent.
 VM_CONTROL_TIMEOUT_SEC = 60  # Typically < 2s
 
+_control_socket = None
+
 
 class VMError(RuntimeError):
     pass
@@ -222,6 +224,7 @@ def start_vm():
     boot_log = os.path.join(qdir, "boot.log")
     qemu_pid = _read_pid(qemu_pid_file)
     if qemu_pid is not None and _pid_alive(qemu_pid):
+        wait_ready()
         return
 
     _require_kvm()
@@ -306,33 +309,30 @@ def start_vm():
 
 
 def stop_vm():
+    global _control_socket
+
     qdir = vm_dir()
     start = time.time()
     deadline = time.time() + VM_SHUTDOWN_TIMEOUT_SEC
     qemu_pid = _read_pid(os.path.join(qdir, "qemu.pid"))
-    if qemu_pid is not None and _pid_alive(qemu_pid):
-        s = None
+    s = _control_socket
+    _control_socket = None
+    if s is not None:
         try:
-            s = _connect(min(VM_CONTROL_TIMEOUT_SEC, _remaining_timeout(deadline)))
-            s.sendall(b"PING\n")
-            _read_until(
-                s,
-                [b"READY\n"],
-                timeout=min(VM_CONTROL_TIMEOUT_SEC, _remaining_timeout(deadline)),
-                log=False,
-            )
-            s.sendall(b"POWEROFF\n")
-            _read_until(
-                s,
-                [b"BYE\n"],
-                timeout=min(VM_CONTROL_TIMEOUT_SEC, _remaining_timeout(deadline)),
-                log=False,
-            )
+            if qemu_pid is not None and _pid_alive(qemu_pid):
+                s.sendall(b"POWEROFF\n")
+                _read_until(
+                    s,
+                    [b"BYE\n"],
+                    timeout=min(VM_CONTROL_TIMEOUT_SEC, _remaining_timeout(deadline)),
+                    log=False,
+                )
         except (OSError, VMError):
-            pass
+            deadline = time.time()
         finally:
-            if s is not None:
-                s.close()
+            s.close()
+    else:
+        deadline = time.time()
     qemu_pid = _read_pid(os.path.join(qdir, "qemu.pid"))
     if qemu_pid is not None:
         while time.time() < deadline:
@@ -373,21 +373,26 @@ def _connect(timeout=VM_CONTROL_TIMEOUT_SEC, timeout_name="VM_CONTROL_TIMEOUT_SE
 
 
 def wait_ready():
+    global _control_socket
+
+    if _control_socket is not None:
+        return
+
     start = time.time()
     deadline = time.time() + VM_STARTUP_TIMEOUT_SEC
     s = None
     try:
         s = _connect(_remaining_timeout(deadline), timeout_name=None)
         s.sendall(b"PING\n")
-        output, _ = _read_until(
+        _read_until(
             s,
             [b"READY\n"],
             timeout=_remaining_timeout(deadline),
             timeout_name=None,
             log=False,
         )
-        if b"READY" not in output:
-            raise VMError("VM serial agent did not become ready")
+        _control_socket = s
+        s = None
     except Exception:
         if time.time() >= deadline:
             _print_timeout_exceeded(
@@ -407,33 +412,41 @@ def _read_until(
     timeout=VM_CONTROL_TIMEOUT_SEC,
     timeout_name="VM_CONTROL_TIMEOUT_SEC",
     log=True,
+    complete_line=False,
 ):
     start = time.time()
-    selector = selectors.DefaultSelector()
-    selector.register(sock, selectors.EVENT_READ)
     data = bytearray()
     deadline = None if timeout is None else time.time() + timeout
-    while True:
-        if deadline is None:
-            select_timeout = None
-        else:
-            select_timeout = deadline - time.time()
-            if select_timeout <= 0:
-                break
-        events = selector.select(select_timeout)
-        for key, _ in events:
-            chunk = key.fileobj.recv(65536)
-            if not chunk:
-                raise VMError("VM control socket closed")
-            if log:
-                _append_console_log(_strip_protocol_lines(chunk))
-            data.extend(chunk)
-            for marker in markers:
-                if marker in data:
-                    return bytes(data), marker
+    with selectors.DefaultSelector() as selector:
+        selector.register(sock, selectors.EVENT_READ)
+        while True:
+            if deadline is None:
+                select_timeout = None
+            else:
+                select_timeout = deadline - time.time()
+                if select_timeout <= 0:
+                    break
+            events = selector.select(select_timeout)
+            for key, _ in events:
+                chunk = key.fileobj.recv(65536)
+                if not chunk:
+                    raise VMError("VM control socket closed")
+                if log:
+                    _append_console_log(_strip_protocol_lines(chunk))
+                data.extend(chunk)
+                for marker in markers:
+                    if _marker_received(data, marker, complete_line):
+                        return bytes(data), marker
     if timeout_name:
         _print_timeout_exceeded(timeout_name, timeout, start)
     raise VMError(f"Timed out after {timeout}s without VM serial output")
+
+
+def _marker_received(data, marker, complete_line):
+    offset = data.find(marker)
+    return offset >= 0 and (
+        not complete_line or data.find(b"\n", offset + len(marker)) >= 0
+    )
 
 
 def _env_exports(env):
@@ -484,17 +497,15 @@ def _run_agent_script(name, script, env=None, timeout=None):
     payload = (_env_exports(vm_env(env)) + "\n" + script).encode("utf-8")
     encoded = base64.b64encode(payload).decode("ascii")
 
-    s = _connect()
-    try:
-        _send_payload(s, token, encoded)
-        output, _ = _read_until(
-            s,
-            [f"__DS_END__ {token} ".encode("ascii")],
-            timeout=timeout,
-            timeout_name=None,
-        )
-    finally:
-        s.close()
+    s = _control_socket
+    _send_payload(s, token, encoded)
+    output, _ = _read_until(
+        s,
+        [f"__DS_END__ {token} ".encode("ascii")],
+        timeout=timeout,
+        timeout_name=None,
+        complete_line=True,
+    )
 
     end_line = ""
     text = output.decode("utf-8", errors="replace")
@@ -513,9 +524,7 @@ def _run_script(name, script, env=None, timeout=None):
         raise subprocess.CalledProcessError(status, name)
 
 
-def _send_payload(sock, token, encoded, ready_timeout=VM_CONTROL_TIMEOUT_SEC):
-    sock.sendall(b"PING\n")
-    _read_until(sock, [b"READY\n"], timeout=ready_timeout, log=False)
+def _send_payload(sock, token, encoded):
     sock.sendall(f"RUNB64_BEGIN {token}\n".encode("ascii"))
     for idx in range(0, len(encoded), 60000):
         sock.sendall(f"RUNB64_DATA {token} {encoded[idx:idx + 60000]}\n".encode("ascii"))
@@ -528,7 +537,9 @@ def _interactive_script(name, script, env=None):
     payload = (_env_exports(vm_env(env)) + "\n" + script).encode("utf-8")
     encoded = base64.b64encode(payload).decode("ascii")
 
-    s = _connect()
+    s = _control_socket
+    end_marker = f"__DS_END__ {token} ".encode("ascii")
+    pending = b""
     old_termios = None
     try:
         _send_payload(s, token, encoded)
@@ -549,8 +560,11 @@ def _interactive_script(name, script, env=None):
                 visible = _strip_protocol_lines(chunk)
                 _append_console_log(visible)
                 os.write(sys.stdout.fileno(), visible)
-                if f"__DS_END__ {token} ".encode("ascii") in chunk:
+                pending += chunk
+                if _marker_received(pending, end_marker, complete_line=True):
                     break
+                marker_offset = pending.find(end_marker)
+                pending = pending[marker_offset:] if marker_offset >= 0 else pending[-len(end_marker):]
             if sys.stdin in readable:
                 data = os.read(sys.stdin.fileno(), 4096)
                 if not data:
@@ -559,7 +573,6 @@ def _interactive_script(name, script, env=None):
     finally:
         if old_termios is not None:
             termios.tcsetattr(sys.stdin.fileno(), termios.TCSADRAIN, old_termios)
-        s.close()
 
 
 def select_compat(readers):
