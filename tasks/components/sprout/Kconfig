@@ -1,0 +1,16 @@
+config DS_COMPONENT_SPROUT
+	bool "Use Sprout to generate the U-Boot extlinux menu"
+	depends on DS_KERNEL_PROVIDER_EMBEDDEDTS_APT
+
+if DS_COMPONENT_SPROUT
+config DS_SPROUT_FIT_CONFIG
+	string "FIT configuration for this board"
+	help
+	  Set this to conf- followed by the board DTB filename stem.
+
+config DS_SPROUT_KERNEL_OPTIONS
+	string "Linux command line"
+	help
+	  Set the kernel options extlinux passes for this image, including its
+	  root filesystem and console.
+endif

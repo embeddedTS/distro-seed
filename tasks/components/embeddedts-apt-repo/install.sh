@@ -7,7 +7,7 @@ common/host/fetch_blob.sh "$KEY_URL" "${DS_TASK_WORK}/embeddedts.asc" "$KEY_SHA2
 
 cat <<EOF | tee "${DS_TASK_WORK}/embeddedts.sources"
 Types: deb
-URIs: http://apt.embeddedts.com
+URIs: https://apt.embeddedts.com
 Suites: $DS_RELEASE
 Components: main
 Signed-By: /etc/apt/keyrings/embeddedts.asc

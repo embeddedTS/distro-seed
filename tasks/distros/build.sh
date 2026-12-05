@@ -54,7 +54,7 @@ if [[ -d "$DS_WORK/packagelist" ]]; then
   done
 fi
 
-if [[ -n "$CONFIG_DS_KERNEL_DEBIAN_PACKAGE_NAME" ]]; then
+if [[ "$CONFIG_DS_KERNEL_PROVIDER_DEBIAN_PACKAGE" == "y" ]]; then
   printf '%s\n' "$CONFIG_DS_KERNEL_DEBIAN_PACKAGE_NAME" >> "$tmp_work"
 fi
 
