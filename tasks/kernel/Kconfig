@@ -16,6 +16,13 @@ config DS_KERNEL_PROVIDER_DEBIAN_PACKAGE
 	  Install a kernel package from the selected distribution instead
 	  of building a separate kernel from source.
 
+config DS_KERNEL_PROVIDER_EMBEDDEDTS_APT
+	bool "Kernel is provided by the embeddedTS APT repository"
+	depends on DS_COMPONENT_EMBEDDEDTS_APT_REPO
+	help
+	  Install an embeddedTS kernel package after configuring the signed
+	  embeddedTS repository in the target root filesystem.
+
 endchoice
 
 if DS_KERNEL_PROVIDER_GIT
@@ -34,13 +41,13 @@ config DS_KERNEL_PROVIDER_GIT_VERSION
 	  This is optional if the provider git url points to a local path.
 endif
 
-if DS_KERNEL_PROVIDER_DEBIAN_PACKAGE
+if DS_KERNEL_PROVIDER_DEBIAN_PACKAGE || DS_KERNEL_PROVIDER_EMBEDDEDTS_APT
 config DS_KERNEL_DEBIAN_PACKAGE_NAME
-	string "Distribution kernel package name"
+	string "Kernel package name"
 	help
 	  Name of the package that provides the target kernel, for example
-	  linux-image-arm64 or linux-image-armmp on Debian, or linux-image-generic
-	  on Ubuntu.
+	  linux-image-arm64 on Debian, linux-image-generic on Ubuntu, or
+	  linux-image-embeddedts-tsimx6ul from the embeddedTS APT repository.
 endif
 
 if DS_KERNEL_PROVIDER_GIT
