@@ -1,5 +1,5 @@
 config: DS_COMPONENT_SPROUT
-version: "d39d78f30c9d6afd689f4ffcf73163ed3a519c4a"
+version: "5ab49aaf893fbcbf86eadccc3c33388cf8a2e51a"
 tasks:
 - cmd: fetch.sh
   cmd_type: host
@@ -17,4 +17,4 @@ tasks:
   cmd_type: target
   dependencies:
     - DS_KERNEL
-  description: Generating and checking the Sprout extlinux menu
+  description: Generating and checking the Sprout boot files
