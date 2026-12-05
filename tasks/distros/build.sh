@@ -74,6 +74,11 @@ APT_MMDBSTRAP_OPTS=(
   --aptopt='Acquire::Languages "none";'
 )
 
+if [[ "$CONFIG_DS_COMPONENT_EMBEDDEDTS_APT_REPO" == "y" ]]; then
+  # The build's apt-cacher-ng proxy does not tunnel this HTTPS repository.
+  APT_MMDBSTRAP_OPTS+=(--aptopt='Acquire::https::Proxy::apt.embeddedts.com "DIRECT";')
+fi
+
 # mmdebstrap uses the keyring from the host os, which may be a surprise.  This
 # ensures that it is present. Since we run in a matching host container, this should always
 # be the case.
