@@ -1,5 +1,5 @@
 config: DS_COMPONENT_SPROUT
-version: "5ab49aaf893fbcbf86eadccc3c33388cf8a2e51a"
+version: "7a2ffe7a9588dc7b97a0f5b91732161df0330675"
 tasks:
 - cmd: fetch.sh
   cmd_type: host

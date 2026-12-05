@@ -19,7 +19,7 @@ EOF
 fi
 cat > "$DS_OVERLAY_PKG_DEBIAN/control" <<EOF
 Package: sprout
-Version: 0.4+distroseed1
+Version: 0.4+distroseed2
 Architecture: all
 Maintainer: embeddedTS <support@embeddedts.com>
 Depends: device-tree-compiler, python3, u-boot-tools
