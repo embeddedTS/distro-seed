@@ -4,9 +4,10 @@ config DS_COMPONENT_SPROUT
 
 if DS_COMPONENT_SPROUT
 config DS_SPROUT_FIT_CONFIG
-	string "FIT configuration for this board"
+	string "FIT configuration override for older U-Boot"
 	help
-	  Set this to conf- followed by the board DTB filename stem.
+	  Leave this empty to let U-Boot choose from the FIT. For firmware
+	  without automatic selection, set conf- followed by the DTB filename stem.
 
 config DS_SPROUT_KERNEL_OPTIONS
 	string "Linux command line"
