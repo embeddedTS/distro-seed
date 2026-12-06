@@ -39,9 +39,16 @@ the instruction cache before starting GRUB using CPU instructions available
 under EFI. Use the shim build directory as the first argument to
 `build-launcher.sh`.
 The remaining arguments are the libfdt source directory, the DTB FIT, and the
-destination EFI executable. Build the FIT with DTBs from the same kernel used
-on the image. This launcher must be rebuilt when the FIT changes. A verified
-deployment must authenticate the launcher and provision the shim trust chain.
+destination EFI executable. The factory FIT remains pinned to the launcher.
+A verified deployment must authenticate the launcher and provision the shim
+trust chain.
+
+For local development, build with `SPROUT_LOCAL_DTBS=1`. This launcher
+honors `EFI/embeddedts/dtbs.conf` only when EFI reports `SecureBoot=0`. Sprout
+lists the preferred and fallback FIT filenames there. The launcher checks the
+digest in each filename and looks for a matching board tree. If neither
+candidate can be used, it loads the pinned factory FIT. The local digests
+check integrity. The factory FIT remains the trusted path under Secure Boot.
 
 The `tsimx6ul_efi.cfg` genimage layout can package those staged ESP files
 through `DS_OUTPUT_GENIMAGE_ESP_SOURCE` alongside `rootfs.ext4`.
@@ -56,7 +63,6 @@ grub-mkimage -O arm-efi -p /boot/grub -c tools/embeddedts-efi/grub-early.cfg \
 ```
 
 Label the ext4 root filesystem `rootfs`. It carries the Linux image, Debian's
-generated initramfs and `/boot/grub/grub.cfg`. For unattended boot on the
-TS-7250-V3 test firmware, set the GRUB timeout to zero because the menu
-countdown did not advance. Mount the FAT partition labeled `TS-EFI` at
-`/boot/efi`.
+generated initramfs and `/boot/grub/grub.cfg`. A four-second timeout was
+verified on the TS-7250-V3 with both menu and countdown styles over the
+serial console. Mount the FAT partition labeled `TS-EFI` at `/boot/efi`.

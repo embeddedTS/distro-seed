@@ -95,11 +95,156 @@ static const void *choose_dtb(const void *fit, const void *firmware_fdt,
 	return selected;
 }
 
+static EFI_STATUS read_file(EFI_FILE *root, CHAR16 *path, UINTN limit,
+			    void **content, UINTN *size)
+{
+	EFI_FILE *file;
+	EFI_STATUS status;
+	UINT64 length;
+
+	*content = NULL;
+	status = root->Open(root, &file, path, EFI_FILE_MODE_READ, 0);
+	if (EFI_ERROR(status))
+		return status;
+	status = file->SetPosition(file, ~(UINT64)0);
+	if (!EFI_ERROR(status))
+		status = file->GetPosition(file, &length);
+	if (!EFI_ERROR(status))
+		status = file->SetPosition(file, 0);
+	if (!EFI_ERROR(status)) {
+		if (!length || length > limit) {
+			status = EFI_BAD_BUFFER_SIZE;
+		} else {
+			*size = length;
+			*content = AllocatePool(*size);
+			if (!*content)
+				status = EFI_OUT_OF_RESOURCES;
+			else {
+				status = file->Read(file, size, *content);
+				if (!EFI_ERROR(status) && *size != length)
+					status = EFI_BAD_BUFFER_SIZE;
+			}
+		}
+	}
+	file->Close(file);
+	if (EFI_ERROR(status) && *content) {
+		FreePool(*content);
+		*content = NULL;
+	}
+	return status;
+}
+
+static const void *load_dtb(EFI_FILE *root, CHAR16 *path, const unsigned char *expected,
+			    const void *firmware_fdt, void **fit, const char **name)
+{
+	UINTN size;
+	unsigned char digest[SHA256_DIGEST_LENGTH];
+	const void *selected = NULL;
+
+	if (EFI_ERROR(read_file(root, path, MAX_FIT_SIZE, fit, &size)))
+		return NULL;
+	if (!fdt_check_full(*fit, size) && SHA256(*fit, size, digest) &&
+	    !memcmp(digest, expected, sizeof(digest)))
+		selected = choose_dtb(*fit, firmware_fdt, name);
+	if (!selected) {
+		FreePool(*fit);
+		*fit = NULL;
+	}
+	return selected;
+}
+
+#ifdef SPROUT_LOCAL_DTBS
+#define MAX_BUNDLE_NAME 171
+#define ESP_DTB_DIRECTORY L"\\EFI\\embeddedts\\"
+
+static int hex_digit(unsigned char c)
+{
+	if (c >= '0' && c <= '9')
+		return c - '0';
+	if (c >= 'a' && c <= 'f')
+		return c - 'a' + 10;
+	return -1;
+}
+
+static BOOLEAN bundle_digest(const char *name, UINTN length, unsigned char *digest)
+{
+	UINTN i, end;
+
+	if (length < 76 || length > MAX_BUNDLE_NAME ||
+	    memcmp(name, "linux-", 6) || memcmp(name + length - 4, ".itb", 4) ||
+	    name[6] < '0' || name[6] > '9')
+		return FALSE;
+	end = length - 69;
+	if (name[end] != '-')
+		return FALSE;
+	for (i = 6; i < end; i++) {
+		unsigned char c = name[i];
+
+		if (!((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') ||
+		      (c >= '0' && c <= '9') || c == '.' || c == '+' || c == '~' || c == '-'))
+			return FALSE;
+	}
+	for (i = 0; i < SHA256_DIGEST_LENGTH; i++) {
+		int high = hex_digit(name[end + 1 + 2 * i]);
+		int low = hex_digit(name[end + 2 + 2 * i]);
+
+		if (high < 0 || low < 0)
+			return FALSE;
+		digest[i] = (high << 4) | low;
+	}
+	return TRUE;
+}
+
+static const void *load_local_dtb(EFI_FILE *root, const void *firmware_fdt,
+				  void **fit, const char **name)
+{
+	UINT8 secure_boot;
+	UINTN variable_size = sizeof(secure_boot), size, offset = 0;
+	void *selector;
+	const char *contents;
+	const void *selected = NULL;
+	unsigned int entry;
+
+	/* The local selector provides integrity only. Require SecureBoot=0. */
+	if (RT->GetVariable(L"SecureBoot", &EfiGlobalVariable, NULL, &variable_size,
+			    &secure_boot) != EFI_SUCCESS ||
+	    variable_size != sizeof(secure_boot) || secure_boot)
+		return NULL;
+	if (EFI_ERROR(read_file(root, L"\\EFI\\embeddedts\\dtbs.conf",
+				2 * (MAX_BUNDLE_NAME + 1), &selector, &size)))
+		return NULL;
+	contents = selector;
+	for (entry = 0; entry < 2 && offset < size; entry++) {
+		const char *line = contents + offset;
+		const char *newline = memchr(line, '\n', size - offset);
+		UINTN length = newline ? (UINTN)(newline - line) : size - offset;
+		unsigned char digest[SHA256_DIGEST_LENGTH];
+		const UINTN prefix = sizeof(ESP_DTB_DIRECTORY) / sizeof(CHAR16) - 1;
+		CHAR16 path[sizeof(ESP_DTB_DIRECTORY) / sizeof(CHAR16) + MAX_BUNDLE_NAME] =
+			ESP_DTB_DIRECTORY;
+		UINTN i;
+
+		offset += length + 1;
+		if (!bundle_digest(line, length, digest))
+			continue;
+		for (i = 0; i < length; i++)
+			path[prefix + i] = (unsigned char)line[i];
+		path[prefix + length] = 0;
+		selected = load_dtb(root, path, digest, firmware_fdt, fit, name);
+		if (selected) {
+			Print(L"embeddedTS local DT FIT: %s\r\n", path + prefix);
+			break;
+		}
+	}
+	FreePool(selector);
+	return selected;
+}
+#endif
+
 EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *table)
 {
 	EFI_LOADED_IMAGE *loaded;
-	EFI_FILE *root, *file;
-	UINT64 file_size;
+	EFI_FILE *root;
 	EFI_HANDLE shim = NULL;
 	EFI_DEVICE_PATH *shim_path;
 	EFI_STATUS status;
@@ -107,10 +252,9 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *table)
 	void *firmware_fdt = NULL;
 	void *fit = NULL;
 	void *selected_copy = NULL;
-	const void *selected;
+	const void *selected = NULL;
 	const char *selected_name;
-	UINTN size, capacity;
-	unsigned char digest[SHA256_DIGEST_LENGTH];
+	UINTN capacity;
 
 	InitializeLib(image, table);
 	status = BS->HandleProtocol(image, &LoadedImageProtocol, (void **)&loaded);
@@ -122,41 +266,15 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *table)
 	root = LibOpenRoot(loaded->DeviceHandle);
 	if (!root)
 		return EFI_NOT_FOUND;
-	status = root->Open(root, &file, L"\\EFI\\embeddedts\\tsimx6ul-dtbs.itb", EFI_FILE_MODE_READ, 0);
-	if (EFI_ERROR(status)) {
-		root->Close(root);
-		return status;
-	}
-	status = file->SetPosition(file, ~(UINT64)0);
-	if (!EFI_ERROR(status))
-		status = file->GetPosition(file, &file_size);
-	if (!EFI_ERROR(status))
-		status = file->SetPosition(file, 0);
-	if (EFI_ERROR(status) || !file_size || file_size > MAX_FIT_SIZE) {
-		file->Close(file);
-		root->Close(root);
-		Print(L"embeddedTS DT FIT size query failed: %r\r\n", status);
-		return EFI_BAD_BUFFER_SIZE;
-	}
-	size = file_size;
-	fit = AllocatePool(size);
-	if (!fit) {
-		file->Close(file);
-		root->Close(root);
-		return EFI_OUT_OF_RESOURCES;
-	}
-	capacity = size;
-	status = file->Read(file, &capacity, fit);
-	file->Close(file);
+#ifdef SPROUT_LOCAL_DTBS
+	selected = load_local_dtb(root, firmware_fdt, &fit, &selected_name);
+#endif
+	if (!selected)
+		selected = load_dtb(root, L"\\EFI\\embeddedts\\tsimx6ul-dtbs.itb",
+				    expected_digest, firmware_fdt, &fit, &selected_name);
 	root->Close(root);
-	if (EFI_ERROR(status) || capacity != size || fdt_check_full(fit, size) ||
-	    !SHA256(fit, size, digest) || memcmp(digest, expected_digest, sizeof(digest))) {
-		status = EFI_SECURITY_VIOLATION;
-		goto done;
-	}
-	selected = choose_dtb(fit, firmware_fdt, &selected_name);
 	if (!selected) {
-		status = EFI_NOT_FOUND;
+		status = EFI_SECURITY_VIOLATION;
 		goto done;
 	}
 	capacity = fdt_totalsize(selected) + 32768;
@@ -194,7 +312,8 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *table)
 done:
 	if (selected_copy)
 		FreePool(selected_copy);
-	FreePool(fit);
+	if (fit)
+		FreePool(fit);
 	if (EFI_ERROR(status))
 		Print(L"embeddedTS DT boot failed: %r\r\n", status);
 	return status;

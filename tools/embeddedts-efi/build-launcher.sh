@@ -15,6 +15,9 @@ trap 'rm -rf "$work"' EXIT
 cross=${CROSS_COMPILE:-arm-linux-gnueabi-}
 cc=${cross}gcc
 cflags=(-Os -marm -fpic -fshort-wchar -ffreestanding -fno-stack-protector -fno-strict-aliasing)
+if [[ ${SPROUT_LOCAL_DTBS:-0} == 1 ]]; then
+    cflags+=(-DSPROUT_LOCAL_DTBS)
+fi
 
 python3 - "$fit" "$work/dtb_digest.h" <<'PY'
 from hashlib import sha256
