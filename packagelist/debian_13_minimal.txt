@@ -4,6 +4,7 @@ systemd # needed for init system
 systemd-sysv # needed to provide /sbin/init
 systemd-resolved # systemd dns resolution
 udev # needed to set up serial console
+zstd # Compress initramfs images
 kmod # needed for kernel module management
 
 # Network configuration

@@ -4,6 +4,7 @@ systemd # needed for init system
 systemd-resolved # systemd dns resolution
 systemd-sysv # needed to provide /sbin/init
 udev # needed to set up serial console
+zstd # Compress initramfs images
 
 ## Full package options:
 # Text editors
