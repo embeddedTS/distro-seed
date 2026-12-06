@@ -38,25 +38,37 @@ static const void *choose_dtb(const void *fit, const void *firmware_fdt)
 
 	fdt_for_each_subnode(node, fit, images) {
 		int size;
-		const void *dtb = fdt_getprop(fit, node, "data", &size);
+		const void *data = fdt_getprop(fit, node, "data", &size);
 		const char *model, *compatible;
-		if (!dtb || size <= 0 || fdt_check_full(dtb, size))
+		void *dtb;
+		BOOLEAN match = FALSE;
+
+		if (!data || size <= 0)
 			continue;
-		model = string_property(dtb, 0, "model");
-		compatible = string_property(dtb, 0, "compatible");
-		if (!model || !compatible || strcmp(compatible, firmware_compatible))
-			continue;
-		if (!strcmp(compatible, "technologic,ts7250v3") && revision) {
-			const char *expected = revision[0] == 'A'
-				? "imx6ul-ts7250v3-reva" : "imx6ul-ts7250v3";
-			if (strcmp(fdt_get_name(fit, node, NULL), expected))
-				continue;
-		} else if (strcmp(firmware_model, model)) {
-			continue;
+		/* FDT properties are 4-byte aligned, while a DTB requires 8 bytes. */
+		dtb = AllocatePool(size);
+		if (!dtb)
+			return NULL;
+		CopyMem(dtb, data, size);
+		if (!fdt_check_full(dtb, size)) {
+			model = string_property(dtb, 0, "model");
+			compatible = string_property(dtb, 0, "compatible");
+			if (model && compatible && !strcmp(compatible, firmware_compatible)) {
+				if (!strcmp(compatible, "technologic,ts7250v3") && revision) {
+					const char *expected = revision[0] == 'A'
+						? "imx6ul-ts7250v3-reva" : "imx6ul-ts7250v3";
+					match = !strcmp(fdt_get_name(fit, node, NULL), expected);
+				} else {
+					match = !strcmp(firmware_model, model);
+				}
+			}
 		}
+		FreePool(dtb);
+		if (!match)
+			continue;
 		if (selected)
 			return NULL;
-		selected = dtb;
+		selected = data;
 	}
 	return selected;
 }
@@ -124,7 +136,8 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *table)
 		status = EFI_OUT_OF_RESOURCES;
 		goto done;
 	}
-	if (fdt_open_into(selected, selected_copy, capacity)) {
+	CopyMem(selected_copy, selected, fdt_totalsize(selected));
+	if (fdt_open_into(selected_copy, selected_copy, capacity)) {
 		status = EFI_LOAD_ERROR;
 		goto done;
 	}
