@@ -49,7 +49,7 @@ static const void *choose_dtb(const void *fit, const void *firmware_fdt)
 		dtb = AllocatePool(size);
 		if (!dtb)
 			return NULL;
-		CopyMem(dtb, data, size);
+		memmove(dtb, data, size);
 		if (!fdt_check_full(dtb, size)) {
 			model = string_property(dtb, 0, "model");
 			compatible = string_property(dtb, 0, "compatible");
@@ -77,7 +77,7 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *table)
 {
 	EFI_LOADED_IMAGE *loaded;
 	EFI_FILE *root, *file;
-	EFI_FILE_INFO *info;
+	UINT64 file_size;
 	EFI_HANDLE shim = NULL;
 	EFI_DEVICE_PATH *shim_path;
 	EFI_STATUS status;
@@ -100,26 +100,32 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *table)
 	if (!root)
 		return EFI_NOT_FOUND;
 	status = root->Open(root, &file, L"\\EFI\\embeddedts\\tsimx6ul-dtbs.itb", EFI_FILE_MODE_READ, 0);
-	root->Close(root);
-	if (EFI_ERROR(status))
+	if (EFI_ERROR(status)) {
+		root->Close(root);
 		return status;
-	info = LibFileInfo(file);
-	if (!info || !info->FileSize || info->FileSize > MAX_FIT_SIZE) {
-		if (info)
-			FreePool(info);
+	}
+	status = file->SetPosition(file, ~(UINT64)0);
+	if (!EFI_ERROR(status))
+		status = file->GetPosition(file, &file_size);
+	if (!EFI_ERROR(status))
+		status = file->SetPosition(file, 0);
+	if (EFI_ERROR(status) || !file_size || file_size > MAX_FIT_SIZE) {
 		file->Close(file);
+		root->Close(root);
+		Print(L"embeddedTS DT FIT size query failed: %r\r\n", status);
 		return EFI_BAD_BUFFER_SIZE;
 	}
-	size = info->FileSize;
-	FreePool(info);
+	size = file_size;
 	fit = AllocatePool(size);
 	if (!fit) {
 		file->Close(file);
+		root->Close(root);
 		return EFI_OUT_OF_RESOURCES;
 	}
 	capacity = size;
 	status = file->Read(file, &capacity, fit);
 	file->Close(file);
+	root->Close(root);
 	if (EFI_ERROR(status) || capacity != size || fdt_check_full(fit, size) ||
 	    !SHA256(fit, size, digest) || memcmp(digest, expected_digest, sizeof(digest))) {
 		status = EFI_SECURITY_VIOLATION;
@@ -136,7 +142,7 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *table)
 		status = EFI_OUT_OF_RESOURCES;
 		goto done;
 	}
-	CopyMem(selected_copy, selected, fdt_totalsize(selected));
+	memmove(selected_copy, selected, fdt_totalsize(selected));
 	if (fdt_open_into(selected_copy, selected_copy, capacity)) {
 		status = EFI_LOAD_ERROR;
 		goto done;
