@@ -6,6 +6,7 @@ ca-certificates
 cpio
 curl
 debian-archive-keyring
+dosfstools
 ubuntu-keyring
 dhcpcd-base
 file
