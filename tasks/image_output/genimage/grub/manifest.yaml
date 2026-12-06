@@ -1,0 +1,8 @@
+config: DS_OUTPUT_GENIMAGE_GRUB_ARM
+tasks:
+  - cmd: initramfs.sh
+    cmd_type: host
+    description: Staging ARM initramfs compatibility files
+  - cmd: packages.sh
+    cmd_type: packagelist
+    description: Adding Debian ARM EFI GRUB packages

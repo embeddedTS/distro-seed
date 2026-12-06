@@ -12,12 +12,24 @@ export GENIMAGE_INPUTPATH="$OUTPUT"
 export GENIMAGE_OUTPUTPATH="$OUTPUT"
 export GENIMAGE_TMPPATH="$DS_WORK/genimage-tmp/"
 
+if [[ "$CONFIG_DS_OUTPUT_GENIMAGE_GRUB_ARM" == y && -z "$CONFIG_DS_OUTPUT_GENIMAGE_ESP_SOURCE" ]]; then
+    echo "Set the EFI source directory for the ARM EFI launcher and shim" >&2
+    exit 1
+fi
+
 if [[ -n "$CONFIG_DS_OUTPUT_GENIMAGE_ESP_SOURCE" ]]; then
     esp_source="$CONFIG_DS_OUTPUT_GENIMAGE_ESP_SOURCE"
     if [[ "$esp_source" != /* ]]; then
         esp_source="/src/$esp_source"
     fi
     test -d "$esp_source/EFI"
+    if [[ "$CONFIG_DS_OUTPUT_GENIMAGE_GRUB_ARM" == y ]]; then
+        staged_esp=$(mktemp -d)
+        trap 'rm -rf "$staged_esp"' EXIT
+        cp -a "$esp_source/EFI" "$staged_esp/"
+        "$DS_TASK_PATH/grub/prepare.sh" "$OUTPUT/${CONFIG_DS_OUTPUT_ROOTFS_EXT_LABEL}.ext4" "$staged_esp"
+        esp_source=$staged_esp
+    fi
     esp="$OUTPUT/esp.vfat"
     rm -f "$esp"
     truncate -s 64M "$esp"

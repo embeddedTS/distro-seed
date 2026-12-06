@@ -53,16 +53,19 @@ check integrity. The factory FIT remains the trusted path under Secure Boot.
 The `tsimx6ul_efi.cfg` genimage layout can package those staged ESP files
 through `DS_OUTPUT_GENIMAGE_ESP_SOURCE` alongside `rootfs.ext4`.
 
-For the Debian 13 armhf test image, generate `grubarm.efi` with
-`grub-mkimage` using the modules from `grub-efi-arm-bin`.
+For a Debian 13 armhf disk image, use the EFI headless profile. Stage the
+launcher, shim, and the factory FIT pinned by the launcher before building.
 
 ```sh
-grub-mkimage -O arm-efi -p /boot/grub -c tools/embeddedts-efi/grub-early.cfg \
-  -o "$esp/EFI/debian/grubarm.efi" \
-  part_gpt part_msdos fat ext2 normal configfile linux search search_label
+make tsimx6ul_debian_13_headless_efi_defconfig
+# Stage the EFI files in efi/tsimx6ul, then build the disk image.
+make
 ```
 
-Label the ext4 root filesystem `rootfs`. It carries the Linux image, Debian's
-generated initramfs and `/boot/grub/grub.cfg`. A four-second timeout was
-verified on the TS-7250-V3 with both menu and countdown styles over the
-serial console. Mount the FAT partition labeled `TS-EFI` at `/boot/efi`.
+The EFI source directory contains `EFI/BOOT/BOOTARM.EFI`,
+`EFI/debian/shimarm.efi`, and `EFI/embeddedts/tsimx6ul-dtbs.itb`. The build
+uses Debian's `grub-efi-arm-bin` to generate `EFI/debian/grubarm.efi` and
+installs the matching modules under `/boot/grub/arm-efi`. It runs
+`grub-mkconfig` against the image's ext4 filesystem so the initial menu uses
+the correct root UUID. Debian's kernel hooks regenerate that menu for later
+upgrades. The image mounts the FAT partition labeled `TS-EFI` at `/boot/efi`.

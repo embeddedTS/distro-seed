@@ -17,6 +17,21 @@ config DS_OUTPUT_GENIMAGE_ESP_SOURCE
       directory. Relative paths are resolved inside the distro-seed tree.
       Point genimage at esp.vfat to include it in the disk image.
 
+config DS_OUTPUT_GENIMAGE_GRUB_ARM
+    bool "Generate Debian ARM EFI GRUB"
+    depends on DS_OUTPUT_GENIMAGE && DS_OUTPUT_ROOTFS_EXT_EXT4 && DS_OUTPUT_ROOTFS_EXT_NONE
+    depends on DS_ARCH_ARMHF && DS_DISTRO_DEBIAN_13
+    help
+      Install Debian GRUB modules and generate its boot menu for the ext4
+      root filesystem. Build grubarm.efi for the staged ARM EFI shim.
+      Set the EFI source directory to supply the launcher and shim.
+
+config DS_OUTPUT_GENIMAGE_GRUB_CONSOLE
+    string "Linux console for ARM EFI"
+    depends on DS_OUTPUT_GENIMAGE_GRUB_ARM
+    help
+      Optional Linux console including baud rate, such as ttymxc0,115200.
+
 if  DS_OUTPUT_GENIMAGE
 choice
         prompt "Disk image compression format"
