@@ -22,8 +22,16 @@ The `tsimx6ul_efi.cfg` genimage layout can package those staged ESP files
 through `DS_OUTPUT_GENIMAGE_ESP_SOURCE` alongside `rootfs.ext4`.
 
 For the Debian 13 armhf test image, generate `grubarm.efi` with
-`grub-mkimage -O arm-efi` using the modules from `grub-efi-arm-bin`. Embed an
-early config that finds the ext4 root filesystem by label `rootfs` and loads
-`/boot/grub/grub.cfg`. The root filesystem carries the Linux image, Debian's
-generated initramfs and the GRUB menu. Mount the FAT partition labeled
-`TS-EFI` at `/boot/efi`.
+`grub-mkimage` using the modules from `grub-efi-arm-bin`.
+
+```sh
+grub-mkimage -O arm-efi -p /boot/grub -c tools/embeddedts-efi/grub-early.cfg \
+  -o "$esp/EFI/debian/grubarm.efi" \
+  part_gpt part_msdos fat ext2 normal configfile linux search search_label
+```
+
+Label the ext4 root filesystem `rootfs`. It carries the Linux image, Debian's
+generated initramfs and `/boot/grub/grub.cfg`. For unattended boot on the
+TS-7250-V3 test firmware, set the GRUB timeout to zero because the menu
+countdown did not advance. Mount the FAT partition labeled `TS-EFI` at
+`/boot/efi`.
