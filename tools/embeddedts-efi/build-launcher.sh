@@ -12,7 +12,7 @@ output=$4
 source=$(dirname "$(realpath "$0")")
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-cross=${CROSS_COMPILE:-arm-linux-gnueabihf-}
+cross=${CROSS_COMPILE:-arm-linux-gnueabi-}
 cc=${cross}gcc
 cflags=(-Os -marm -fpic -fshort-wchar -ffreestanding -fno-stack-protector -fno-strict-aliasing)
 

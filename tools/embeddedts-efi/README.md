@@ -7,7 +7,7 @@ selects a tree using the firmware's FDT and applies firmware fixups through
 the EFI DT Fixup protocol. It starts `EFI/debian/shimarm.efi`, which starts
 the Debian ARM EFI GRUB binary next to it.
 
-Build upstream shim 16.1 for `ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf-`
+Build upstream shim 16.1 for `ARCH=arm CROSS_COMPILE=arm-linux-gnueabi-`
 and use its output directory as the first argument to `build-launcher.sh`.
 The remaining arguments are the libfdt source directory, the DTB FIT, and the
 destination EFI executable. Build the FIT with DTBs from the same kernel used
