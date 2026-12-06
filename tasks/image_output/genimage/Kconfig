@@ -9,6 +9,14 @@ config DS_OUTPUT_GENIMAGE_PATH
     help
       Path relative to distro-seed to the genimage config file
 
+config DS_OUTPUT_GENIMAGE_ESP_SOURCE
+    string "Directory containing EFI System Partition files"
+    depends on DS_OUTPUT_GENIMAGE
+    help
+      Generate a 64 MiB FAT32 partition image named esp.vfat from this
+      directory. Relative paths are resolved inside the distro-seed tree.
+      Point genimage at esp.vfat to include it in the disk image.
+
 if  DS_OUTPUT_GENIMAGE
 choice
         prompt "Disk image compression format"

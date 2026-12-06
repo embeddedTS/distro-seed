@@ -12,6 +12,20 @@ export GENIMAGE_INPUTPATH="$OUTPUT"
 export GENIMAGE_OUTPUTPATH="$OUTPUT"
 export GENIMAGE_TMPPATH="$DS_WORK/genimage-tmp/"
 
+if [[ -n "$CONFIG_DS_OUTPUT_GENIMAGE_ESP_SOURCE" ]]; then
+    esp_source="$CONFIG_DS_OUTPUT_GENIMAGE_ESP_SOURCE"
+    if [[ "$esp_source" != /* ]]; then
+        esp_source="/src/$esp_source"
+    fi
+    test -d "$esp_source/EFI"
+    esp="$OUTPUT/esp.vfat"
+    rm -f "$esp"
+    truncate -s 64M "$esp"
+    # GPT supplies the partition table. Format the ESP as a plain FAT32 volume.
+    mkfs.fat -F 32 --mbr=n -n TS-EFI "$esp"
+    mcopy -s -i "$esp" "$esp_source"/EFI ::/
+fi
+
 # Build final filename
 FILENAME="${DS_OUTPUT_BASENAME}.dd"
 

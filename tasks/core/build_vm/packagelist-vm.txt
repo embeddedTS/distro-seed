@@ -6,12 +6,14 @@ ca-certificates
 cpio
 curl
 debian-archive-keyring
+dosfstools
 ubuntu-keyring
 dhcpcd-base
 file
 gcc
 g++
 genimage
+mtools
 git
 gnupg
 gzip
