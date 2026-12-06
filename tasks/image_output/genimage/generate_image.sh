@@ -21,7 +21,8 @@ if [[ -n "$CONFIG_DS_OUTPUT_GENIMAGE_ESP_SOURCE" ]]; then
     esp="$OUTPUT/esp.vfat"
     rm -f "$esp"
     truncate -s 64M "$esp"
-    mformat -i "$esp" -F -v TS-EFI ::
+    # GPT supplies the partition table. Format the ESP as a plain FAT32 volume.
+    mkfs.fat -F 32 --mbr=n -n TS-EFI "$esp"
     mcopy -s -i "$esp" "$esp_source"/EFI ::/
 fi
 
