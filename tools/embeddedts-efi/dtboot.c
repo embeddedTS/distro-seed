@@ -24,21 +24,49 @@ static const char *string_property(const void *fdt, int node, const char *name)
 	return value && size > 0 && memchr(value, 0, (size_t)size) ? value : NULL;
 }
 
-static const void *choose_dtb(const void *fit, const void *firmware_fdt)
+static const void *choose_dtb(const void *fit, const void *firmware_fdt,
+			      const char **selected_name)
 {
 	int images = fdt_path_offset(fit, "/images");
 	int node;
 	const char *firmware_model = string_property(firmware_fdt, 0, "model");
 	const char *revision = string_property(firmware_fdt, 0, "technologic,pcb-revision");
 	const char *firmware_compatible = string_property(firmware_fdt, 0, "compatible");
+	const char *expected = NULL;
 	const void *selected = NULL;
 
 	if (images < 0 || !firmware_model || !firmware_compatible)
 		return NULL;
 
+	if (!strcmp(firmware_compatible, "technologic,ts7250v3") && revision) {
+		expected = revision[0] == 'A' ? "imx6ul-ts7250v3-reva" : "imx6ul-ts7250v3";
+	} else if (!strcmp(firmware_compatible, "technologic,ts7100") ||
+		   !strcmp(firmware_compatible, "technologic,ts7100z")) {
+		int chosen = fdt_path_offset(firmware_fdt, "/chosen");
+		int size;
+		const fdt32_t *io_model = fdt_getprop(firmware_fdt, chosen, "io-model", &size);
+
+		/* The firmware uses a common control tree and publishes the strap ID. */
+		if (io_model && size == sizeof(*io_model)) {
+			switch (fdt32_to_cpu(*io_model)) {
+			case 1:
+				expected = "imx6ul-ts7100-1";
+				firmware_compatible = "technologic,ts7100z";
+				break;
+			case 3:
+				expected = "imx6ul-ts7100-3";
+				firmware_compatible = "technologic,ts7100";
+				break;
+			default:
+				return NULL;
+			}
+		}
+	}
+
 	fdt_for_each_subnode(node, fit, images) {
 		int size;
 		const void *data = fdt_getprop(fit, node, "data", &size);
+		const char *name = fdt_get_name(fit, node, NULL);
 		const char *model, *compatible;
 		void *dtb;
 		BOOLEAN match = FALSE;
@@ -53,15 +81,8 @@ static const void *choose_dtb(const void *fit, const void *firmware_fdt)
 		if (!fdt_check_full(dtb, size)) {
 			model = string_property(dtb, 0, "model");
 			compatible = string_property(dtb, 0, "compatible");
-			if (model && compatible && !strcmp(compatible, firmware_compatible)) {
-				if (!strcmp(compatible, "technologic,ts7250v3") && revision) {
-					const char *expected = revision[0] == 'A'
-						? "imx6ul-ts7250v3-reva" : "imx6ul-ts7250v3";
-					match = !strcmp(fdt_get_name(fit, node, NULL), expected);
-				} else {
-					match = !strcmp(firmware_model, model);
-				}
-			}
+			if (model && compatible && !strcmp(compatible, firmware_compatible))
+				match = expected ? !strcmp(name, expected) : !strcmp(firmware_model, model);
 		}
 		FreePool(dtb);
 		if (!match)
@@ -69,6 +90,7 @@ static const void *choose_dtb(const void *fit, const void *firmware_fdt)
 		if (selected)
 			return NULL;
 		selected = data;
+		*selected_name = name;
 	}
 	return selected;
 }
@@ -86,6 +108,7 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *table)
 	void *fit = NULL;
 	void *selected_copy = NULL;
 	const void *selected;
+	const char *selected_name;
 	UINTN size, capacity;
 	unsigned char digest[SHA256_DIGEST_LENGTH];
 
@@ -131,7 +154,7 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *table)
 		status = EFI_SECURITY_VIOLATION;
 		goto done;
 	}
-	selected = choose_dtb(fit, firmware_fdt);
+	selected = choose_dtb(fit, firmware_fdt, &selected_name);
 	if (!selected) {
 		status = EFI_NOT_FOUND;
 		goto done;
@@ -157,6 +180,7 @@ EFI_STATUS EFIAPI efi_main(EFI_HANDLE image, EFI_SYSTEM_TABLE *table)
 	if (EFI_ERROR(status))
 		goto done;
 	Print(L"embeddedTS DT FIT verified and installed. Loading shim.\r\n");
+	Print(L"embeddedTS DT FIT selection: %a\r\n", selected_name);
 	shim_path = FileDevicePath(loaded->DeviceHandle, L"\\EFI\\debian\\shimarm.efi");
 	if (!shim_path) {
 		status = EFI_OUT_OF_RESOURCES;
