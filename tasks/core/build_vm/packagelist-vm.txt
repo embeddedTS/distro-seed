@@ -12,6 +12,7 @@ file
 gcc
 g++
 genimage
+mtools
 git
 gnupg
 gzip

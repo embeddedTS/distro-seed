@@ -54,7 +54,7 @@ if [[ -d "$DS_WORK/packagelist" ]]; then
   done
 fi
 
-if [[ -n "$CONFIG_DS_KERNEL_DEBIAN_PACKAGE_NAME" ]]; then
+if [[ "$CONFIG_DS_KERNEL_PROVIDER_DEBIAN_PACKAGE" == "y" ]]; then
   printf '%s\n' "$CONFIG_DS_KERNEL_DEBIAN_PACKAGE_NAME" >> "$tmp_work"
 fi
 
@@ -73,6 +73,11 @@ APT_MMDBSTRAP_OPTS=(
   --aptopt='Acquire::http::Pipeline-Depth "0";'
   --aptopt='Acquire::Languages "none";'
 )
+
+if [[ "$CONFIG_DS_COMPONENT_EMBEDDEDTS_APT_REPO" == "y" ]]; then
+  # The build's apt-cacher-ng proxy does not tunnel this HTTPS repository.
+  APT_MMDBSTRAP_OPTS+=(--aptopt='Acquire::https::Proxy::apt.embeddedts.com "DIRECT";')
+fi
 
 # mmdebstrap uses the keyring from the host os, which may be a surprise.  This
 # ensures that it is present. Since we run in a matching host container, this should always
