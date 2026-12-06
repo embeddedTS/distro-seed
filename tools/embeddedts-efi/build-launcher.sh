@@ -31,7 +31,7 @@ PY
     -c "$source/dtboot.c" -o "$work/dtboot.o"
 "$cc" "${cflags[@]}" -c "$source/memory.c" -o "$work/memory.o"
 for name in fdt fdt_ro fdt_rw fdt_wip; do
-    "$cc" "${cflags[@]}" -c "$libfdt/$name.c" -o "$work/$name.o"
+    "$cc" "${cflags[@]}" -I"$libfdt" -c "$libfdt/$name.c" -o "$work/$name.o"
 done
 "${cross}ld" -nostdlib -znocombreloc --hash-style=sysv -T "$shim/elf_arm_efi.lds" \
     -shared -Bsymbolic --defsym=EFI_SUBSYSTEM=0xa --no-undefined \
@@ -39,6 +39,6 @@ done
     "$shim/gnu-efi/arm/lib/libefi.a" "$shim/gnu-efi/arm/gnuefi/libgnuefi.a" \
     --start-group "$shim/Cryptlib/OpenSSL/libopenssl.a" "$shim/lib/lib.a" \
     "$("$cc" -print-libgcc-file-name)" --end-group -o "$work/dtboot.so"
-"${cross}objcopy" -D -j .text -j .sdata -j .data -j .dynamic -j .dynstr -j .dynsym \
+"${cross}objcopy" -D -j .text -j .sdata -j .data -j .data.ident -j .dynamic -j .rodata -j .dyn -j .dynstr -j .dynsym \
     -j '.rel*' -j .reloc -j .eh_frame --file-alignment 0x1000 -O binary "$work/dtboot.so" "$output"
 "$shim/post-process-pe" "$output"
