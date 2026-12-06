@@ -14,6 +14,24 @@ control tree. Firmware that exposes the detected strap only through its
 `/chosen/io-model` there, and pass the copy through `fdt_addr` before
 starting the EFI bootflow.
 
+The tested TS-4100 firmware lacks `bbdetect` and supplies the generic TS-4100
+model. For a board on a known TS-8551 carrier, set a local model hint in a
+RAM copy of the firmware tree before starting the EFI bootflow:
+
+```text
+fdt move ${fdtcontroladdr} ${fdt_addr_r} 0x20000
+fdt addr ${fdt_addr_r}
+fdt set / model "embeddedTS i.MX6UL TS-4100 (TS-8551)"
+fdt resize 0
+env set fdt_addr ${fdt_addr_r}
+bootflow scan -Gbl mmc1
+```
+
+The launcher uses the model hint to select `imx6ul-ts4100-16` from the
+authenticated FIT. The `fdt resize 0` step trims unused space from the
+copied firmware tree. The tested board stalled after GRUB when handed the
+full 128 KiB copy.
+
 Use upstream shim 16.1 (commit `afc49558b34548644c1cd0ad1b6526a9470182ed`)
 with its submodules. Apply `shim-armv7-cache.patch` before building shim
 for `ARCH=arm CROSS_COMPILE=arm-linux-gnueabi-`. The ARMv7 patch synchronizes
