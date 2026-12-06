@@ -1,0 +1,36 @@
+diff --git a/include/compiler.h b/include/compiler.h
+index 6a19217..e411edd 100644
+--- a/include/compiler.h
++++ b/include/compiler.h
+@@ -197,7 +197,30 @@
+  */
+ #define unreachable() __builtin_unreachable()
+
+-#if defined(__GNUC__)
++#if defined(__arm__) && !defined(SHIM_UNIT_TEST)
++/*
++ * ARMv7 EFI runs before Linux, so GCC's cacheflush system call is
++ * unavailable. Synchronize the newly loaded instructions through the PoU.
++ */
++static inline void
++cache_invalidate(const void *begin, const void *end)
++{
++	unsigned long address, ctr, dline, iline;
++	unsigned long first = (unsigned long)begin;
++	unsigned long limit = (unsigned long)end;
++
++	__asm__ volatile ("mrc p15, 0, %0, c0, c0, 1" : "=r"(ctr));
++	dline = 4UL << ((ctr >> 16) & 15);
++	iline = 4UL << (ctr & 15);
++	for (address = first & ~(dline - 1); address < limit; address += dline)
++		__asm__ volatile ("mcr p15, 0, %0, c7, c11, 1" : : "r"(address) : "memory");
++	__asm__ volatile ("mcr p15, 0, %0, c7, c10, 4" : : "r"(0) : "memory");
++	for (address = first & ~(iline - 1); address < limit; address += iline)
++		__asm__ volatile ("mcr p15, 0, %0, c7, c5, 1" : : "r"(address) : "memory");
++	__asm__ volatile ("mcr p15, 0, %0, c7, c10, 4\n\t"
++			  "mcr p15, 0, %0, c7, c5, 4" : : "r"(0) : "memory");
++}
++#elif defined(__GNUC__)
+ #define cache_invalidate(begin, end)  __builtin___clear_cache(begin, end)
+ #else /* __GNUC__ */
+ #error shim has no cache_invalidate() implementation for this compiler

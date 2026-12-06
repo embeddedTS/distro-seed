@@ -7,8 +7,12 @@ selects a tree using the firmware's FDT and applies firmware fixups through
 the EFI DT Fixup protocol. It starts `EFI/debian/shimarm.efi`, which starts
 the Debian ARM EFI GRUB binary next to it.
 
-Build upstream shim 16.1 for `ARCH=arm CROSS_COMPILE=arm-linux-gnueabi-`
-and use its output directory as the first argument to `build-launcher.sh`.
+Use upstream shim 16.1 (commit `afc49558b34548644c1cd0ad1b6526a9470182ed`)
+with its submodules. Apply `shim-armv7-cache.patch` before building shim
+for `ARCH=arm CROSS_COMPILE=arm-linux-gnueabi-`. The ARMv7 patch synchronizes
+the instruction cache before starting GRUB using CPU instructions available
+under EFI. Use the shim build directory as the first argument to
+`build-launcher.sh`.
 The remaining arguments are the libfdt source directory, the DTB FIT, and the
 destination EFI executable. Build the FIT with DTBs from the same kernel used
 on the image. This launcher must be rebuilt when the FIT changes. A verified
@@ -16,3 +20,10 @@ deployment must authenticate the launcher and provision the shim trust chain.
 
 The `tsimx6ul_efi.cfg` genimage layout can package those staged ESP files
 through `DS_OUTPUT_GENIMAGE_ESP_SOURCE` alongside `rootfs.ext4`.
+
+For the Debian 13 armhf test image, generate `grubarm.efi` with
+`grub-mkimage -O arm-efi` using the modules from `grub-efi-arm-bin`. Embed an
+early config that finds the ext4 root filesystem by label `rootfs` and loads
+`/boot/grub/grub.cfg`. The root filesystem carries the Linux image, Debian's
+generated initramfs and the GRUB menu. Mount the FAT partition labeled
+`TS-EFI` at `/boot/efi`.
