@@ -29,16 +29,25 @@ export DS_OUTPUT_BASENAME=tsimx93-debian-13-headless-efi
 /src/tasks/image_output/genimage/generate_image.sh
 ```
 
-The TS-9370 test firmware's saved `fdt_addr` pointed to temporary RAM.
-Clear it before the stock `bootflow scan -Gbl` so U-Boot supplies its
-firmware tree as the identity input to the DT launcher.
-On a board using the preserved-root layout with the ESP at `mmc 0:2`,
-U-Boot can also launch the standard EFI fallback path explicitly:
+On the Kallax TS-9370, U-Boot 2026.01 was built from
+`c85fd7b5a9fc` with `CONFIG_SHA256=y`. This revision reads the board
+straps for DDR configuration. At startup, rebinding the eMMC lets U-Boot
+register the disk with its EFI subsystem. The boot command then verifies
+and extracts the TS-9370 tree from the FIT before launching the EFI
+fallback executable. The launcher verifies the pinned FIT and starts
+Debian shim. The preserved-root test layout has its ESP at `mmc 0:2`.
+The generated disk image has its ESP at `mmc 0:1`.
 
 ```text
-setenv fdt_addr
-if fatload mmc 0:2 ${loadaddr} /EFI/BOOT/BOOTAA64.EFI; then
-    bootefi ${loadaddr}
+unbind /soc@0/bus@42800000/mmc@42850000
+bind /soc@0/bus@42800000/mmc@42850000 fsl_esdhc
+mmc list
+sleep 1
+setenv verify yes
+if mmc dev 0 && fatload mmc 0:2 ${scriptaddr} /EFI/embeddedts/tsimx93-dtbs.itb &&
+   imxtract ${scriptaddr} imx93-ts9370 ${fdt_addr_r} &&
+   fatload mmc 0:2 ${loadaddr} /EFI/BOOT/BOOTAA64.EFI; then
+    bootefi ${loadaddr} ${fdt_addr_r}
 fi
 ```
 
