@@ -60,8 +60,8 @@ install -d "$root/boot/grub/arm-efi" "$root/boot/efi" "$root/etc/default/grub.d"
 cp -a "$root/usr/lib/grub/arm-efi/." "$root/boot/grub/arm-efi/"
 cat > "$root/etc/default/grub.d/30-distro-seed-efi.cfg" <<'GRUB'
 GRUB_TERMINAL=console
-GRUB_TIMEOUT_STYLE=menu
-GRUB_TIMEOUT=4
+GRUB_TIMEOUT_STYLE=hidden
+GRUB_TIMEOUT=0
 GRUB_DISABLE_OS_PROBER=true
 GRUB
 console=$CONFIG_DS_OUTPUT_GENIMAGE_GRUB_CONSOLE
