@@ -7,7 +7,7 @@ if [[ "$CONFIG_DS_SPROUT_EFI_DTBS" == y ]]; then
     else
         arch=arm
     fi
-    printf '[efi]\narch = %s\nmatch = %s\n' "$arch" "$CONFIG_DS_SPROUT_EFI_DTB_MATCH" \
+    printf '[efi]\narch = %s\nmatch = %s\nlayout = single\n' "$arch" "$CONFIG_DS_SPROUT_EFI_DTB_MATCH" \
         > "$DS_OVERLAY/etc/sprout/efi.conf"
     exit 0
 fi

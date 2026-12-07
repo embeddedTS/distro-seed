@@ -48,7 +48,7 @@ partition=${loop}p2
 mount "$partition" "$root"
 if [[ -f "$root/etc/sprout/efi.conf" ]]; then
     python3 "$root/usr/bin/sprout" efi-dtbs --root "$root" --esp "$esp"
-    test -s "$esp/EFI/embeddedts/dtbs.conf"
+    test -s "$esp/EFI/sprout/dtbs.itb"
 fi
 root_uuid=$(blkid -s UUID -o value "$partition")
 test -n "$root_uuid"
