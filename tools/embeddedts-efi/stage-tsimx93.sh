@@ -35,6 +35,10 @@ install -Dm644 "$root/usr/lib/shim/shimaa64.efi.signed" "$esp/EFI/debian/shimaa6
 install -Dm644 "$root/usr/lib/grub/arm64-efi-signed/grubaa64.efi.signed" "$esp/EFI/debian/grubaa64.efi"
 install -Dm644 "$launcher" "$esp/EFI/BOOT/BOOTAA64.EFI"
 install -Dm644 "$fit" "$esp/EFI/embeddedts/tsimx93-dtbs.itb"
+if [[ -f "$root/etc/sprout/efi.conf" ]]; then
+    python3 "$root/usr/bin/sprout" efi-dtbs --root "$root" --esp "$esp"
+    test -s "$esp/EFI/embeddedts/dtbs.conf"
+fi
 
 install -d "$root/boot/efi" "$root/boot/grub" "$root/etc/default/grub.d"
 if ! awk '$2 == "/boot/efi" { found = 1 } END { exit !found }' "$root/etc/fstab"; then

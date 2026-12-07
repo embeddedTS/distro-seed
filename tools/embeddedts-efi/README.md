@@ -8,9 +8,9 @@
 Debian's ARM64 shim, signed GRUB, and initramfs tools.
 
 With the root filesystem mounted, build a DT-only `tsimx93-dtbs.itb` from the
-installed kernel using Sprout's `dtb-fit` command, `--arch arm64`, and
+installed kernel using the packaged Sprout `dtb-fit` command, `--arch arm64`, and
 `--match 'imx93-ts.*'`. Build the launcher with
-`build-launcher.sh BUILT_SHIM_DIR LIBFDT_DIR tsimx93-dtbs.itb BOOTAA64.EFI aarch64`.
+`SPROUT_LOCAL_DTBS=1 build-launcher.sh BUILT_SHIM_DIR LIBFDT_DIR tsimx93-dtbs.itb BOOTAA64.EFI aarch64`.
 For the launcher build libraries, build the upstream shim `shimaa64.so`
 and `post-process-pe` targets with `ARCH=aarch64` and
 `CROSS_COMPILE=aarch64-linux-gnu-`. The deployed shim and GRUB binaries
@@ -56,3 +56,9 @@ The launcher also supports the ARM32 build used by the
 The factory launcher compares the FIT with a compiled-in digest. Enforcing
 Secure Boot also requires authenticating the launcher and provisioning the
 shim trust chain.
+
+The headless profile installs `sprout` from APT and preseeds
+`/etc/sprout/efi.conf`. The staging script initializes the per-kernel FITs on
+the ESP. Sprout's kernel hooks refresh them on the mounted ESP after upgrades.
+The launcher can use those locally generated FITs with Secure Boot off and
+retains its pinned FIT as a fallback.
