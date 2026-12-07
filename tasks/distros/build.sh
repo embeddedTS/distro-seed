@@ -21,11 +21,7 @@ if [[ "$DS_DISTRO" == "debian" ]]; then
   KEYRING_NAME="debian-archive-keyring"
   KEYRING_PATH="/usr/share/keyrings/debian-archive-keyring.gpg"
   SOURCE_URL="http://deb.debian.org/debian"
-  if [[ "$DS_RELEASE" == "bullseye" ]]; then
-    DEB_COMPONENTS="main contrib non-free"
-  else
-    DEB_COMPONENTS="main contrib non-free non-free-firmware"
-  fi
+  DEB_COMPONENTS="main contrib non-free non-free-firmware"
 elif [[ "$DS_DISTRO" == "ubuntu" ]]; then
   KEYRING_NAME="ubuntu-keyring"
   KEYRING_PATH="/usr/share/keyrings/ubuntu-archive-keyring.gpg"
@@ -83,28 +79,16 @@ if [[ ! -r "$KEYRING_PATH" ]]; then
   # We won’t exit; you can also pass --keyring explicitly below if you prefer.
 fi
 
-if [ "$DS_RELEASE" == "bullseye" ]; then
-  mmdebstrap \
-    --architectures="$DS_TARGET_ARCH" \
-    --variant=custom \
-    --components="$DEB_COMPONENTS" \
-    --keyring="$KEYRING_PATH" \
-    "${APT_MMDBSTRAP_OPTS[@]}" \
-    --include='?essential' \
-    --include="apt ${PKGS}" \
-    "$DS_RELEASE" "$INSTALL" "$SOURCE_URL"
-else
-  mmdebstrap \
-    --architectures="$DS_TARGET_ARCH" \
-    --variant=custom \
-    --components="$DEB_COMPONENTS" \
-    --keyring="$KEYRING_PATH" \
-    "${APT_MMDBSTRAP_OPTS[@]}" \
-    --include='?essential' \
-    --include='~prequired|~pimportant' \
-    --include="apt ${PKGS}" \
-    "$DS_RELEASE" "$INSTALL" "$SOURCE_URL"
-fi
+mmdebstrap \
+  --architectures="$DS_TARGET_ARCH" \
+  --variant=custom \
+  --components="$DEB_COMPONENTS" \
+  --keyring="$KEYRING_PATH" \
+  "${APT_MMDBSTRAP_OPTS[@]}" \
+  --include='?essential' \
+  --include='~prequired|~pimportant' \
+  --include="apt ${PKGS}" \
+  "$DS_RELEASE" "$INSTALL" "$SOURCE_URL"
 
 # Each distro's sourceslist.sh will set up a deb822 sources format file.
 # at the time of writing mmdebstrap writes a traditional sources.list only

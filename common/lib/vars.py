@@ -45,11 +45,7 @@ def kconfig_export_vars(kconf):
         print("Unsupported arch!")
         sys.exit(1)
 
-    if kconf.eval_string('DS_DISTRO_DEBIAN_11') != 0:
-        DS_DISTRO='debian'
-        DS_RELEASE='bullseye'
-        DS_RELEASE_NUM='11'
-    elif kconf.eval_string('DS_DISTRO_DEBIAN_12') != 0:
+    if kconf.eval_string('DS_DISTRO_DEBIAN_12') != 0:
         DS_DISTRO='debian'
         DS_RELEASE='bookworm'
         DS_RELEASE_NUM='12'

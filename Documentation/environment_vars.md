@@ -8,7 +8,7 @@ Every script run by distro-seed has access to these core set of environment vari
 | DS_WORK           | X | X | X |   | Work directory. This is mounted as `/work` inside the VM. |
 | DS_TARGET_ROOTFS  |   | X | X |   | VM-local target rootfs path. This defaults to `/vm-work/rootfs` and is not shared directly with the host. |
 | DS_DISTRO         | X | X | X | X | Distro name, eg "ubuntu" or "debian" |
-| DS_RELEASE        | X | X | X | X | Release name, eg "bullseye", or "jammy" |
+| DS_RELEASE        | X | X | X | X | Release name, eg "bookworm", or "jammy" |
 | DS_RELEASE_NUM    | X | X | X | X | Release number, eg "12", or "23.04" |
 | DS_TARGET_ARCH    | X | X | X | X | Architecture name, eg "armhf" or "armel" |
 | DS_MANIFEST_VERSION | X | X | X | X | Version string from the selected manifest. Defaults to `0.0.1`. |
