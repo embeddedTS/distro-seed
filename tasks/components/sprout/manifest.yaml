@@ -1,0 +1,20 @@
+config: DS_COMPONENT_SPROUT
+version: "7a2ffe7a9588dc7b97a0f5b91732161df0330675"
+tasks:
+- cmd: fetch.sh
+  cmd_type: host
+  provides: DS_SPROUT_SOURCE
+  description: Fetching Sprout
+- cmd: install.sh
+  cmd_type: host
+  dependencies:
+    - DS_SPROUT_SOURCE
+  description: Staging the Sprout package and board boot configuration
+- cmd: packages.sh
+  cmd_type: packagelist
+  description: Adding Sprout runtime dependencies
+- cmd: verify.sh
+  cmd_type: target
+  dependencies:
+    - DS_KERNEL
+  description: Generating and checking the Sprout boot files
