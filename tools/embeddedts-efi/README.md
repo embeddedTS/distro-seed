@@ -69,3 +69,10 @@ installs the matching modules under `/boot/grub/arm-efi`. It runs
 `grub-mkconfig` against the image's ext4 filesystem so the initial menu uses
 the correct root UUID. Debian's kernel hooks regenerate that menu for later
 upgrades. The image mounts the FAT partition labeled `TS-EFI` at `/boot/efi`.
+
+The EFI headless profile installs `sprout` from APT and preseeds
+`/etc/sprout/efi.conf`. Image assembly runs Sprout against the installed
+kernel and the staged ESP before formatting the FAT partition. Build
+the launcher with `SPROUT_LOCAL_DTBS=1` to use these generated FITs when
+Secure Boot is off. Once the image is running, the kernel hooks update
+the FITs on the mounted ESP.
