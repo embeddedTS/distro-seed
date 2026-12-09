@@ -3,3 +3,6 @@ tasks:
 - cmd: install.sh
   cmd_type: host
   description: Installing embeddedTS APT Repo
+- cmd: packages.sh
+  cmd_type: packagelist
+  description: Adding CA certificates for the embeddedTS HTTPS repository

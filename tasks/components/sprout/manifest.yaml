@@ -1,0 +1,7 @@
+config: DS_COMPONENT_SPROUT
+tasks:
+- cmd: install.sh
+  cmd_type: target
+  dependencies:
+    - DS_KERNEL
+  description: Installing Sprout from APT and generating boot.scr

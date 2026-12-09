@@ -97,3 +97,5 @@ python3-can
 python3-libgpiod
 python3-libiio
 python3-pip
+
+zstd

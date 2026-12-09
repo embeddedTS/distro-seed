@@ -1,0 +1,8 @@
+config DS_COMPONENT_SPROUT
+	bool "Install Sprout to manage native U-Boot boot files"
+	depends on DS_KERNEL_PROVIDER_EMBEDDEDTS_APT && DS_COMPONENT_EMBEDDEDTS_APT_REPO
+
+config DS_SPROUT_INITRAMFS
+	bool "Boot through an initramfs"
+	depends on DS_COMPONENT_SPROUT
+	default y

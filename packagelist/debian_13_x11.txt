@@ -112,3 +112,5 @@ xserver-xorg-video-fbdev
 
 # Graphics applications
 kmscube
+
+zstd
